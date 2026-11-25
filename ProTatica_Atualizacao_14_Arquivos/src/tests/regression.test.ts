@@ -147,7 +147,7 @@ test('HTTP smoke: health, login, authorization, ownership, invalid JSON and API 
   const id = createUserWithPassword(username,'HTTP test','HttpTestPassword123!');
   try {
     assert.equal((await request('/healthz')).status,200);
-    assert.equal((await (await request('/healthz')).json()).version,'6.10.23');
+    assert.equal((await (await request('/healthz')).json()).version,'6.10.24');
     assert.equal((await request('/api/analyses')).status,401);
     const login = await request('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password:'HttpTestPassword123!'})});
     assert.equal(login.status,200);
@@ -155,6 +155,10 @@ test('HTTP smoke: health, login, authorization, ownership, invalid JSON and API 
     const headers = {'Content-Type':'application/json',Authorization:`Bearer ${token}`};
     assert.equal((await request('/api/admin/users',{headers})).status,403);
     assert.equal((await request('/api/analyses',{headers})).status,200);
+    const originalPlans = await (await request('/api/tactical/plans',{headers})).json();
+    const trainingPlans = await (await request('/api/tactical/training-plans',{headers})).json();
+    assert.deepEqual(trainingPlans, originalPlans);
+    assert.equal((await request('/api/tactical/training-plans/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).status,401);
     const team = saveTeam({userId:'another-owner',name:'Other',category:'Senior',season:'2026'});
     const hijack = await request('/api/tactical/teams',{method:'POST',headers,body:JSON.stringify(team)});
     assert.equal(hijack.status,403);

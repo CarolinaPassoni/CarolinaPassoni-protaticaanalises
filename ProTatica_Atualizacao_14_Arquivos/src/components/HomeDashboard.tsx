@@ -1,4 +1,5 @@
 import CoachWhatsAppSettings from './CoachWhatsAppSettings';
+import { ProductVideoInline } from './ProductVideo';
 import React, { useState, useEffect } from 'react';
 import {
   Video,
@@ -91,6 +92,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
   return (
     <div className="space-y-8 animate-fadeIn pb-12">
+      <section className="dashboard-video-intro"><div><p className="brand-eyebrow">SEU CENTRO DE ANÁLISE</p><h2>Da leitura do jogo<br/>ao próximo treino.</h2><p>Reúna evidências, estude adversários e acompanhe a evolução da equipe. Conheça os recursos da plataforma nesta apresentação.</p></div><ProductVideoInline/></section>
       <CoachWhatsAppSettings/>
       {/* Hero Welcome Header */}
       <div className="bg-gradient-to-r from-[#200308] via-[#160205] to-[#0d0103] border border-amber-900/40 rounded-3xl p-6 md:p-8 shadow-2xl relative overflow-hidden">

@@ -1,4 +1,47 @@
-# ProTática 6.10.23 • Categorias e WhatsApp
+# Atualização visual 6.10.24
+
+## Instalar na configuração atual do Render
+
+O serviço existente está configurado para aplicar o conteúdo da pasta `ProTatica_Atualizacao_14_Arquivos` sobre os arquivos da raiz antes de compilar. O nome da pasta foi mantido para preservar essa compatibilidade, embora esta atualização contenha mais arquivos.
+
+1. Extraia o pacote de atualização.
+2. Na raiz do repositório GitHub, envie a pasta `ProTatica_Atualizacao_14_Arquivos` incluída no ZIP, com todos os seus arquivos e subpastas.
+3. Se abrir essa pasta no GitHub antes do upload, envie apenas seu conteúdo, sem criar outra pasta com o mesmo nome dentro dela.
+4. Confirme o commit na branch main. Os arquivos devem aparecer em `ProTatica_Atualizacao_14_Arquivos/src`, `ProTatica_Atualizacao_14_Arquivos/public/media`, etc.
+5. Mantenha o comando de build: `cp -R ProTatica_Atualizacao_14_Arquivos/. . && npm ci && npm run build`.
+6. Aguarde a publicação. Se não iniciar automaticamente, faça Manual Deploy > Deploy latest commit no mesmo serviço.
+7. Confirme `/healthz` com versão 6.10.24.
+
+A pasta do pacote completo `ProTatica_6.10.24` tem a aplicação inteira e é destinada a instalação nova ou comparação. Não envie essa pasta no lugar da pasta de atualização na configuração atual.
+
+## Nova apresentação
+
+- Página inicial predominantemente branca, destaques e chamadas em vermelho.
+- Três grandes destaques: leitura da partida, preparação da equipe e acompanhamento.
+- Doze recursos detalhados, incluindo chat do jogo, scouting, dossiês, quadro tático, treinos, metas, comparativos e relatórios.
+- Mesmas categorias comerciais e negociação pelo WhatsApp, sem preços.
+- Cores de destaque dos módulos existentes ajustadas para tons de vermelho.
+- Vídeo de 30 segundos na página inicial, no painel de início interno e em um botão global presente também nas demais telas.
+- Player sem reprodução automática e com controles, legendas e transcrição no modal. Nenhum arquivo de vídeo é carregado antecipadamente até o visitante usar o player.
+- Vídeo sem áudio, H.264, MP4, 1280x720. Cenas e gráficos ilustrativos, sem dados de clientes nem afirmação de medições reais.
+- Fechamento pelo botão, clique fora do player e Escape; foco retorna ao botão que abriu a apresentação.
+- Versão de celular conferida em viewport de 390 pixels e versão de computador conferida no navegador.
+
+Ao conferir o módulo de treinos, também foram corrigidas as rotas divergentes entre a interface e o servidor, e acrescentada a rota de geração de proposta de treino utilizada pelo formulário. Exige assinatura compatível e configuração Gemini. A geração externa continua dependendo de uma chamada real com chave válida; os testes locais não consomem créditos.
+
+## Arquivos do vídeo
+
+`public/media/protatica-apresentacao.mp4`, `public/media/protatica-apresentacao-poster.jpg` e `public/media/protatica-apresentacao.vtt` acompanham o pacote. O vídeo tem aproximadamente 394 KB. Para gerar novamente as cenas, há `scripts/create-product-video.py` (Python, Pillow, ffmpeg e fonte DejaVu Sans). Este script é opcional e não participa do deploy Node.
+
+## Verificação desta versão
+
+Build de produção e TypeScript aprovados. Trinta testes executados: 28 aprovados, dois testes externos de vídeo ignorados, nenhuma falha. Conferidos no navegador: apresentação branca e vermelha, player reproduzindo 30 segundos, abertura/fechamento da apresentação, acesso ao vídeo pela tela de login e composição de celular. Integrações reais Gemini, Meta, Stripe e Telegram não foram acionadas nesta revisão visual.
+
+A seguir permanecem as instruções de ativação do WhatsApp.
+
+---
+
+# ProTática 6.10.24 • Apresentação, vídeo e WhatsApp
 
 ## O que foi alterado
 
