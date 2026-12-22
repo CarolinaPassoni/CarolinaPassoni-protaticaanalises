@@ -915,8 +915,9 @@ const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({ analysis, onGenerateT
           <div className="font-bold">Métricas estimadas a partir do vídeo</div>
           <div className="mt-1 text-xs text-sky-200/75">
             Referem-se somente ao trecho {metricsAudit?.metricasTrecho || 'analisado'}.
-            Posse, mapa territorial e xG são estimativas visuais do Gemini; não representam
-            estatísticas oficiais da partida completa.
+            Posse, finalizações, mapa territorial e xG são estimativas visuais do Gemini
+            contadas só nesse trecho; não representam estatísticas oficiais da partida completa.
+            O placar, sim, é o resultado final validado da partida.
             {metricsAudit?.metricasConfianca ? ` Confiança da leitura: ${metricsAudit.metricasConfianca}%.` : ''}
           </div>
         </div>

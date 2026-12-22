@@ -708,16 +708,21 @@ const applySegmentMetricsToAnalysis = (
     metrics?.posseDeBola?.timeB
   );
 
-  const shotsA = Math.max(0, Math.round(Number(metrics?.finalizacoes?.timeA) || 0));
-  const shotsB = Math.max(0, Math.round(Number(metrics?.finalizacoes?.timeB) || 0));
+  // Consistência com o placar: ninguém faz gol sem finalizar no alvo.
+  // Métricas do trecho nunca podem ficar abaixo dos gols da partida.
+  const scoreMatch = String(analysis?.placar || '').match(/(\d{1,2})\s*(?:[-xX×:]|[aA])\s*(\d{1,2})/);
+  const goalsA = scoreMatch ? Number(scoreMatch[1]) : 0;
+  const goalsB = scoreMatch ? Number(scoreMatch[2]) : 0;
+  const shotsA = Math.max(goalsA, Math.round(Number(metrics?.finalizacoes?.timeA) || 0));
+  const shotsB = Math.max(goalsB, Math.round(Number(metrics?.finalizacoes?.timeB) || 0));
 
   const targetA = Math.min(
     shotsA,
-    Math.max(0, Math.round(Number(metrics?.finalizacoesNoAlvo?.timeA) || 0))
+    Math.max(goalsA, Math.round(Number(metrics?.finalizacoesNoAlvo?.timeA) || 0))
   );
   const targetB = Math.min(
     shotsB,
-    Math.max(0, Math.round(Number(metrics?.finalizacoesNoAlvo?.timeB) || 0))
+    Math.max(goalsB, Math.round(Number(metrics?.finalizacoesNoAlvo?.timeB) || 0))
   );
 
   const bigA = Math.min(
@@ -3501,9 +3506,14 @@ app.post('/api/analyze', requireAuth, requireActiveSubscription, requireAvailabl
     }
 
     // --- ETAPA 2: PESQUISA GOOGLE SEARCH COMO FONTE SECUNDÁRIA ---
+    // Título sem placar: o título do YouTube costuma trazer o resultado
+    // ("TIME 3 X 1 TIME") e não pode contaminar a validação do placar.
+    const titleWithoutScore = String(verifiedContext.title || '')
+      .replace(/\b\d{1,2}\s*(?:[-xX×:]|[aA])\s*\d{1,2}\b/g, 'x')
+      .replace(/\s{2,}/g, ' ').trim();
     const searchPrompt = `Pesquise no Google Search para identificar a partida de futebol deste vídeo do YouTube:
 SOURCE VIDEO ID: "${verifiedContext.videoId}"
-SOURCE VIDEO TITLE: "${verifiedContext.title}"
+SOURCE VIDEO TITLE: "${titleWithoutScore}"
 SOURCE URL: ${verifiedContext.sourceUrl}
 
 DIRETRIZES:
@@ -3764,7 +3774,7 @@ Você é um analista tático sênior nível UEFA Pro do ProTática.
 
 DADOS DO VÍDEO ANALISADO:
 - VIDEO ID: ${verifiedContext.videoId}
-- TÍTULO: "${verifiedContext.title}"
+- TÍTULO: "${titleWithoutScore}"
 - CANAL: "${verifiedContext.channelTitle}"
 - INTERVALO DO CLIPE: ${startSec}s a ${endSec}s (${formatSecondsToTimestamp(startSec)} a ${formatSecondsToTimestamp(endSec)})
 - MODO: ${analysisMode.toUpperCase()}
@@ -4110,7 +4120,9 @@ DIRETRIZES FUNDAMENTAIS PARA AS SEÇÕES DA ANÁLISE:
     if (officialCanonical) {
       parsed.placar = officialCanonical;
       parsed.placarAuditoria.placarFinal = officialCanonical;
-      parsed.placarAuditoria.fontePlacar = 'Fonte secundária confirmada';
+      parsed.placarAuditoria.fontePlacar = /\b\d{1,2}\s*(?:[-xX×:]|[aA])\s*\d{1,2}\b/.test(String(verifiedContext.title || ''))
+        ? 'Fonte secundária confirmada (título do vídeo também trazia o placar; removido dos prompts de validação)'
+        : 'Fonte secundária confirmada';
       parsed.placarAuditoria.confianca = 'alta';
       if (visualScore && visualScore !== officialCanonical) {
         parsed.placarAuditoria.observacoes =

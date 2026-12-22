@@ -609,7 +609,12 @@ const App: React.FC = () => {
         }
     }, [isAuthenticated, loadHistory, fetchMySubscription]);
 
+    const analysisInFlightRef = React.useRef(false);
     const handleAnalysisRequest = async (request: AnalysisRequest) => {
+        // Evita disparo duplicado (clique duplo/Enter): a segunda chamada
+        // recebia 409 do servidor e mostrava erro mesmo com a análise ok.
+        if (analysisInFlightRef.current) return;
+        analysisInFlightRef.current = true;
         // Bloqueio no Frontend para usuários com teste ou plano expirado
         if (currentUser?.role !== 'admin' && !canAccessPremiumFeatures(currentUser as any)) {
             setIsTrialExpiredModalOpen(true);
@@ -661,6 +666,7 @@ const App: React.FC = () => {
                 setError('Ocorreu um erro inesperado.');
             }
         } finally {
+            analysisInFlightRef.current = false;
             setIsLoading(false);
             setProgressStep('');
             setProgressPct(null);
