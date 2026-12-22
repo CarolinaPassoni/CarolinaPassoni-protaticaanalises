@@ -1,4 +1,4 @@
-import { coachSettings, saveCoachSettings, listCoachReports, enqueueCoachReport, startCoachReportWorker } from './src/services/whatsappService.js';
+import { coachSettings, saveCoachSettings, listCoachReports, enqueueCoachReport, resendLatestCoachReport, startCoachReportWorker } from './src/services/whatsappService.js';
 import 'dotenv/config';
 import { extractVideoId, teamsFromVideoTitle, parseClipRange } from './src/utils/videoIdentity.js';
 export { extractVideoId };
@@ -1716,6 +1716,11 @@ app.get('/api/whatsapp/coach', requireAuth, (req, res) => {
 app.put('/api/whatsapp/coach', requireAuth, (req, res) => {
   try { res.json({ settings: saveCoachSettings((req as any).user.id, req.body) }); }
   catch (error: any) { res.status(400).json({ error: error.message || 'Não foi possível salvar as preferências.' }); }
+});
+
+app.post('/api/whatsapp/coach/resend-latest', requireAuth, (req, res) => {
+  try { res.json({ job: resendLatestCoachReport((req as any).user.id) }); }
+  catch (error: any) { res.status(400).json({ error: error.message || 'Não foi possível reenviar o relatório.' }); }
 });
 
 app.post('/api/user/change-password', requireAuth, (req, res) => {
