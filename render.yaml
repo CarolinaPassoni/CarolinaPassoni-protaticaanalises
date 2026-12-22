@@ -91,7 +91,7 @@ services:
     region: virginia
     plan: free
     image:
-      url: docker.io/atendai/evolution-api:latest
+      url: docker.io/evoapicloud/evolution-api:latest
     healthCheckPath: /
     envVars:
       - key: SERVER_PORT
