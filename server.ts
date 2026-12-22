@@ -4305,6 +4305,16 @@ DIRETRIZES FUNDAMENTAIS PARA AS SEÇÕES DA ANÁLISE:
       });
     }
 
+    if (geminiCode === 403) {
+      // Vídeo restrito para a IA (canal oficial/embed bloqueado): não é
+      // falha temporária, repetir o mesmo link não resolve.
+      return res.status(422).json({
+        error: 'Este vídeo é restrito e a IA não tem permissão para acessá-lo (comum em canais oficiais de emissoras). Tente outro link do mesmo jogo ou envie o arquivo em "Analisar por Arquivo".',
+        code: 'VIDEO_ACCESS_DENIED',
+        retryable: false,
+      });
+    }
+
     res.status(500).json({ error: 'Não foi possível concluir a análise. Verifique o vídeo e tente novamente.' });
   } finally {
     activeVideoJobs.delete(user.id);

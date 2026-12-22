@@ -717,6 +717,7 @@ const App: React.FC = () => {
     };
 
     const handleSidebarNavigate = (view: string, params?: any) => {
+        setError(null);
         setIsMobileSidebarOpen(false);
         if (view === 'admin') {
             setIsStripeModalOpen(true);

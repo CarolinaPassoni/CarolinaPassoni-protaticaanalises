@@ -146,7 +146,6 @@ function reportTitle(analysis: any): string {
 async function sendCoachPdfEvolution(job: any, transport: typeof fetch): Promise<string> {
   const analysis = getAnalysisById(job.analysis_id, job.user_id);
   if (!analysis) throw new ProviderFailure('ANALYSIS_UNAVAILABLE');
-  const pdf = await generateAnalysisPdf(enrichAnalysisFromDb(analysis));
   const title = reportTitle(analysis);
   const base = String(process.env.EVOLUTION_API_URL || '').trim().replace(/\/+$/, '');
   const instance = encodeURIComponent(String(process.env.EVOLUTION_INSTANCE || '').trim());
@@ -163,6 +162,12 @@ async function sendCoachPdfEvolution(job: any, transport: typeof fetch): Promise
     });
   } catch { throw new ProviderFailure('EVOLUTION_UNREACHABLE'); }
   if (!textResponse.ok) throw new ProviderFailure(`EVOLUTION_REJECTED_${textResponse.status}`, textResponse.status >= 500);
+  // PDF depois do texto e com teto de tempo: geração travada não pode
+  // deixar o envio preso em "Preparando envio" para sempre.
+  const pdf = await Promise.race([
+    generateAnalysisPdf(enrichAnalysisFromDb(analysis)),
+    new Promise<never>((_, reject) => setTimeout(() => reject(new ProviderFailure('PDF_TIMEOUT')), 60000)),
+  ]);
   let response: Response;
   try {
     response = await transport(`${base}/message/sendMedia/${instance}`, {
