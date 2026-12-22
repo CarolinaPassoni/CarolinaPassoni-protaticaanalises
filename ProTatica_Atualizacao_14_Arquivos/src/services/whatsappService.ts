@@ -13,10 +13,29 @@ db.exec(`
     id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     analysis_id TEXT NOT NULL, phone TEXT NOT NULL, status TEXT NOT NULL,
     provider_id TEXT, error TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
-    UNIQUE(user_id, analysis_id)
+    UNIQUE(user_id, analysis_id, phone)
   );
   CREATE INDEX IF NOT EXISTS coach_whatsapp_jobs_status ON coach_whatsapp_jobs(status, created_at);
 `);
+// Migração: versões antigas tinham UNIQUE(user_id, analysis_id), que impedia
+// enviar o mesmo relatório para vários números. Recria a tabela preservando os jobs.
+{
+  const row: any = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='coach_whatsapp_jobs'").get();
+  if (row?.sql && !row.sql.includes('analysis_id, phone')) {
+    db.exec(`
+      CREATE TABLE coach_whatsapp_jobs_new (
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        analysis_id TEXT NOT NULL, phone TEXT NOT NULL, status TEXT NOT NULL,
+        provider_id TEXT, error TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+        UNIQUE(user_id, analysis_id, phone)
+      );
+      INSERT OR IGNORE INTO coach_whatsapp_jobs_new SELECT * FROM coach_whatsapp_jobs;
+      DROP TABLE coach_whatsapp_jobs;
+      ALTER TABLE coach_whatsapp_jobs_new RENAME TO coach_whatsapp_jobs;
+      CREATE INDEX IF NOT EXISTS coach_whatsapp_jobs_status ON coach_whatsapp_jobs(status, created_at);
+    `);
+  }
+}
 
 export function normalizeCoachPhone(input: unknown): string {
   const phone = String(input || '').replace(/[\s()+.\-]/g, '');
@@ -61,44 +80,53 @@ export function whatsappReadiness() {
 
 export function coachSettings(userId: string) {
   const row: any = db.prepare('SELECT phone, enabled, consent_at FROM coach_whatsapp_settings WHERE user_id = ?').get(userId);
-  return { phone: row?.phone || '', enabled: Boolean(row?.enabled), consent: Boolean(row?.consent_at), provider: whatsappReadiness() };
+  const phones = String(row?.phone || '').split(',').map((p: string) => p.trim()).filter(Boolean);
+  return { phone: phones[0] || '', phones, enabled: Boolean(row?.enabled), consent: Boolean(row?.consent_at), provider: whatsappReadiness() };
 }
 
 export function saveCoachSettings(userId: string, input: any) {
   if (typeof input.enabled !== 'boolean' || typeof input.consent !== 'boolean') throw new Error('Informe as opções de envio e autorização.');
-  const phone = input.phone ? normalizeCoachPhone(input.phone) : '';
-  if (input.enabled && (!phone || !input.consent)) throw new Error('Para ativar, informe o número e confirme a autorização do treinador.');
+  const rawPhones: unknown[] = Array.isArray(input.phones) ? input.phones : String(input.phone || '').split(/[,;\n]/);
+  const phones = [...new Set(rawPhones.map((p: unknown) => String(p || '').trim()).filter(Boolean).map(normalizeCoachPhone))];
+  if (phones.length > 10) throw new Error('Informe no máximo 10 números de WhatsApp.');
+  const phone = phones.join(',');
+  if (input.enabled && (!phones.length || !input.consent)) throw new Error('Para ativar, informe ao menos um número e confirme a autorização dos destinatários.');
   if (input.enabled && !whatsappReadiness().configured) throw new Error('A integração do WhatsApp ainda precisa ser configurada no servidor.');
   const now = new Date().toISOString();
   db.prepare(`INSERT INTO coach_whatsapp_settings(user_id,phone,enabled,consent_at,updated_at) VALUES(?,?,?,?,?)
     ON CONFLICT(user_id) DO UPDATE SET phone=excluded.phone,enabled=excluded.enabled,consent_at=excluded.consent_at,updated_at=excluded.updated_at`)
     .run(userId, phone, input.enabled ? 1 : 0, input.consent ? now : null, now);
   // Revoked consent or a changed recipient also cancels already queued work.
-  db.prepare(`UPDATE coach_whatsapp_jobs SET status='cancelled',updated_at=? WHERE user_id=? AND status='queued' AND (phone<>? OR ?=0)`)
-    .run(now, userId, phone, input.enabled && input.consent ? 1 : 0);
+  const keep = phones.length ? phones.map(() => '?').join(',') : "''";
+  db.prepare(`UPDATE coach_whatsapp_jobs SET status='cancelled',updated_at=? WHERE user_id=? AND status='queued' AND (phone NOT IN (${keep}) OR ?=0)`)
+    .run(now, userId, ...phones, input.enabled && input.consent ? 1 : 0);
   return coachSettings(userId);
 }
 
 export function enqueueCoachReport(userId: string, analysisId: string) {
   const settings = coachSettings(userId);
-  if (!settings.enabled || !settings.consent || !settings.phone) return null;
+  if (!settings.enabled || !settings.consent || !settings.phones.length) return null;
   if (!getAnalysisById(analysisId, userId)) throw new Error('Análise não encontrada para esta conta.');
   const now = new Date().toISOString();
-  db.prepare(`INSERT OR IGNORE INTO coach_whatsapp_jobs(id,user_id,analysis_id,phone,status,created_at,updated_at) VALUES(?,?,?,?,'queued',?,?)`)
-    .run(randomUUID(), userId, analysisId, settings.phone, now, now);
-  return db.prepare('SELECT id,status FROM coach_whatsapp_jobs WHERE user_id=? AND analysis_id=?').get(userId, analysisId);
+  for (const phone of settings.phones) {
+    db.prepare(`INSERT OR IGNORE INTO coach_whatsapp_jobs(id,user_id,analysis_id,phone,status,created_at,updated_at) VALUES(?,?,?,?,'queued',?,?)`)
+      .run(randomUUID(), userId, analysisId, phone, now, now);
+  }
+  return db.prepare('SELECT id,status,phone FROM coach_whatsapp_jobs WHERE user_id=? AND analysis_id=?').all(userId, analysisId);
 }
 
 export function resendLatestCoachReport(userId: string) {
   const settings = coachSettings(userId);
-  if (!settings.enabled || !settings.consent || !settings.phone) throw new Error('Ative o envio e confirme a autorização do treinador antes de reenviar.');
+  if (!settings.enabled || !settings.consent || !settings.phones.length) throw new Error('Ative o envio e confirme a autorização dos destinatários antes de reenviar.');
   const latest: any = db.prepare('SELECT id FROM analyses WHERE user_id=? ORDER BY created_at DESC LIMIT 1').get(userId);
   if (!latest?.id) throw new Error('Nenhuma análise concluída encontrada para esta conta.');
   const now = new Date().toISOString();
-  db.prepare(`INSERT INTO coach_whatsapp_jobs(id,user_id,analysis_id,phone,status,created_at,updated_at) VALUES(?,?,?,?,'queued',?,?)
-    ON CONFLICT(user_id,analysis_id) DO UPDATE SET phone=excluded.phone,status='queued',provider_id=NULL,error=NULL,updated_at=excluded.updated_at`)
-    .run(randomUUID(), userId, latest.id, settings.phone, now, now);
-  return db.prepare('SELECT id,status,analysis_id FROM coach_whatsapp_jobs WHERE user_id=? AND analysis_id=?').get(userId, latest.id);
+  for (const phone of settings.phones) {
+    db.prepare(`INSERT INTO coach_whatsapp_jobs(id,user_id,analysis_id,phone,status,created_at,updated_at) VALUES(?,?,?,?,'queued',?,?)
+      ON CONFLICT(user_id,analysis_id,phone) DO UPDATE SET status='queued',provider_id=NULL,error=NULL,updated_at=excluded.updated_at`)
+      .run(randomUUID(), userId, latest.id, phone, now, now);
+  }
+  return db.prepare('SELECT id,status,analysis_id,phone FROM coach_whatsapp_jobs WHERE user_id=? AND analysis_id=?').all(userId, latest.id);
 }
 
 export function listCoachReports(userId: string) {
@@ -201,7 +229,7 @@ export async function processOneCoachReport(send: (job: any) => Promise<string> 
   });
   if (!job) return false;
   const settings = coachSettings(job.user_id);
-  if (!settings.enabled || !settings.consent || settings.phone !== job.phone) {
+  if (!settings.enabled || !settings.consent || !settings.phones.includes(job.phone)) {
     db.prepare(`UPDATE coach_whatsapp_jobs SET status='cancelled',updated_at=? WHERE id=?`).run(new Date().toISOString(),job.id);
     return true;
   }
