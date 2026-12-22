@@ -1,0 +1,35 @@
+# Evolution API (gratuita, open source) — envio do relatório PROTÁTICA no WhatsApp.
+# Passo a passo completo em docs/WHATSAPP.md (no overlay, vai para a raiz no deploy).
+#
+# Uso:
+#   1. Crie um arquivo .env nesta pasta com:  EVOLUTION_API_KEY=<chave forte e secreta>
+#   2. docker compose up -d
+#   3. Crie a instância e leia o QR code com um NÚMERO DEDICADO (risco de banimento
+#      do modo não oficial — nunca use o número pessoal/principal).
+#   4. No Render (serviço protatica-analises > Environment), configure:
+#        WHATSAPP_PROVIDER=evolution
+#        EVOLUTION_API_URL=https://SEU-SERVIDOR   (URL pública deste serviço)
+#        EVOLUTION_API_KEY=<a mesma chave do .env acima>
+#        EVOLUTION_INSTANCE=protatica
+#
+# Segurança: nunca exponha este serviço sem AUTHENTICATION_API_KEY e prefira
+# HTTPS (proxy reverso). Quem tiver a chave controla o número pareado.
+# Confira variáveis/versão atuais na documentação oficial:
+# https://github.com/EvolutionAPI/evolution-api
+services:
+  evolution-api:
+    image: atendai/evolution-api:latest
+    container_name: protatica-evolution
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - AUTHENTICATION_API_KEY=${EVOLUTION_API_KEY:?defina EVOLUTION_API_KEY no .env}
+      - DATABASE_ENABLED=false
+      - CACHE_REDIS_ENABLED=false
+      - CACHE_LOCAL_ENABLED=true
+    volumes:
+      - evolution_instances:/evolution/instances
+
+volumes:
+  evolution_instances:
