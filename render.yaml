@@ -4,7 +4,7 @@ services:
     runtime: node
     region: virginia
     plan: free
-    buildCommand: npm ci && npm run build
+    buildCommand: cp -R ProTatica_Atualizacao_14_Arquivos/. . && npm ci && npm run build
     startCommand: npm start
     healthCheckPath: /healthz
     autoDeploy: true
