@@ -82,3 +82,25 @@ services:
         sync: false
       - key: EVOLUTION_INSTANCE
         sync: false
+  # Evolution API (WhatsApp gratuito, open source) — ver docs/WHATSAPP.md
+  # Plano free: hiberna sem uso e o disco é efêmero; se a sessão cair num
+  # restart, basta ler o QR code de novo com o número dedicado.
+  - type: web
+    name: protatica-evolution
+    runtime: image
+    region: virginia
+    plan: free
+    image:
+      url: docker.io/atendai/evolution-api:latest
+    healthCheckPath: /
+    envVars:
+      - key: SERVER_PORT
+        value: "10000"
+      - key: AUTHENTICATION_API_KEY
+        generateValue: true
+      - key: DATABASE_ENABLED
+        value: "false"
+      - key: CACHE_REDIS_ENABLED
+        value: "false"
+      - key: CACHE_LOCAL_ENABLED
+        value: "true"
