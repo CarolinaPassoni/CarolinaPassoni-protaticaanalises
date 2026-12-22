@@ -89,6 +89,18 @@ export function enqueueCoachReport(userId: string, analysisId: string) {
   return db.prepare('SELECT id,status FROM coach_whatsapp_jobs WHERE user_id=? AND analysis_id=?').get(userId, analysisId);
 }
 
+export function resendLatestCoachReport(userId: string) {
+  const settings = coachSettings(userId);
+  if (!settings.enabled || !settings.consent || !settings.phone) throw new Error('Ative o envio e confirme a autorização do treinador antes de reenviar.');
+  const latest: any = db.prepare('SELECT id FROM analyses WHERE user_id=? ORDER BY created_at DESC LIMIT 1').get(userId);
+  if (!latest?.id) throw new Error('Nenhuma análise concluída encontrada para esta conta.');
+  const now = new Date().toISOString();
+  db.prepare(`INSERT INTO coach_whatsapp_jobs(id,user_id,analysis_id,phone,status,created_at,updated_at) VALUES(?,?,?,?,'queued',?,?)
+    ON CONFLICT(user_id,analysis_id) DO UPDATE SET phone=excluded.phone,status='queued',provider_id=NULL,error=NULL,updated_at=excluded.updated_at`)
+    .run(randomUUID(), userId, latest.id, settings.phone, now, now);
+  return db.prepare('SELECT id,status,analysis_id FROM coach_whatsapp_jobs WHERE user_id=? AND analysis_id=?').get(userId, latest.id);
+}
+
 export function listCoachReports(userId: string) {
   return db.prepare(`SELECT id,analysis_id,phone,status,provider_id,error,created_at,updated_at FROM coach_whatsapp_jobs WHERE user_id=? ORDER BY created_at DESC LIMIT 20`).all(userId);
 }
