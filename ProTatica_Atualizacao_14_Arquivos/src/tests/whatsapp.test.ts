@@ -67,6 +67,7 @@ test('Evolution provider sends companion text and the PDF as a base64 document',
  const id=user(),aid=analysis(id);saveCoachSettings(id,{phone:'5528999863947',enabled:true,consent:true});enqueueCoachReport(id,aid);
  const calls:any[]=[];
  const transport=(async(url:any,init:any)=>{
+   if(String(url)==='https://evolution.example.com/')return Response.json({status:200});
    calls.push({url:String(url),init});
    assert.equal(init.headers.apikey,'test-key');
    if(String(url).endsWith('/message/sendText/protatica')){

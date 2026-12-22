@@ -151,6 +151,9 @@ async function sendCoachPdfEvolution(job: any, transport: typeof fetch): Promise
   const base = String(process.env.EVOLUTION_API_URL || '').trim().replace(/\/+$/, '');
   const instance = encodeURIComponent(String(process.env.EVOLUTION_INSTANCE || '').trim());
   const headers = { apikey: String(process.env.EVOLUTION_API_KEY || ''), 'Content-Type': 'application/json' };
+  // Acorda o serviço Evolution antes (plano free hiberna e o primeiro
+  // request pode estourar o timeout): ping na raiz com espera generosa.
+  try { await transport(`${base}/`, { signal: AbortSignal.timeout(90000) }); } catch { /* segue para o envio */ }
   // Texto primeiro: se ele falhar, nenhum PDF foi enviado e a fila pode tentar de novo.
   let textResponse: Response;
   try {
