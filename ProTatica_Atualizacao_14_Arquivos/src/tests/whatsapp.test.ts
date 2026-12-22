@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {db, createUserWithPassword, saveAnalysis, createAuthSession} from '../db-sqlite.js';
-import {coachSettings,saveCoachSettings,normalizeCoachPhone,enqueueCoachReport,listCoachReports,processOneCoachReport,sendCoachPdf} from '../services/whatsappService.js';
+import {coachSettings,saveCoachSettings,normalizeCoachPhone,enqueueCoachReport,listCoachReports,processOneCoachReport,sendCoachPdf,whatsappReadiness,whatsappProvider} from '../services/whatsappService.js';
 import {COMMERCIAL_CATEGORIES,salesLink} from '../utils/commercial.js';
 
-function configure() {process.env.WHATSAPP_ACCESS_TOKEN='test-not-real';process.env.WHATSAPP_PHONE_NUMBER_ID='123';process.env.WHATSAPP_GRAPH_VERSION='v27.0';process.env.WHATSAPP_REPORT_TEMPLATE='relatorio_pos_jogo';}
+function configure() {delete process.env.WHATSAPP_PROVIDER;process.env.WHATSAPP_ACCESS_TOKEN='test-not-real';process.env.WHATSAPP_PHONE_NUMBER_ID='123';process.env.WHATSAPP_GRAPH_VERSION='v27.0';process.env.WHATSAPP_REPORT_TEMPLATE='relatorio_pos_jogo';}
 function user() {return createUserWithPassword('wa-'+randomUUID(),'Treinador','TestPassword123!');}
 function analysis(id: string) {return saveAnalysis({analysisId:randomUUID(),timeA:'Equipe A',timeB:'Equipe B',placar:'1 x 0',resumoPartida:'Trecho analisado.',videoId:'dQw4w9WgXcQ',analiseJogadores:[],linhaDoTempo:[]},id).id;}
 
@@ -46,4 +46,41 @@ test('WhatsApp endpoints require authentication and ignore another user ID',asyn
  const own=user(),other=user();const headers={'Content-Type':'application/json',Authorization:`Bearer ${createAuthSession(own)}`};
  const r=await fetch(base+'/api/whatsapp/coach',{method:'PUT',headers,body:JSON.stringify({userId:other,phone:'5528999863947',enabled:false,consent:true})});assert.equal(r.status,200);assert.equal(coachSettings(other).phone,'');assert.equal(coachSettings(own).phone,'5528999863947');
  }finally{await new Promise<void>(r=>server.close(()=>r()));}
+});
+
+test('Readiness reflects the chosen provider (meta default, evolution, invalid)',()=>{
+ configure();assert.equal(whatsappProvider(),'meta');assert.deepEqual(whatsappReadiness(),{configured:true,provider:'meta',missing:[]});
+ process.env.WHATSAPP_PROVIDER='evolution';
+ delete process.env.EVOLUTION_API_URL;delete process.env.EVOLUTION_API_KEY;delete process.env.EVOLUTION_INSTANCE;
+ let readiness=whatsappReadiness();assert.equal(readiness.configured,false);assert.equal(readiness.provider,'evolution');
+ assert.deepEqual(readiness.missing,['EVOLUTION_API_URL','EVOLUTION_API_KEY','EVOLUTION_INSTANCE']);
+ process.env.EVOLUTION_API_URL='nao-e-url';process.env.EVOLUTION_API_KEY='test-key';process.env.EVOLUTION_INSTANCE='protatica';
+ assert.deepEqual(whatsappReadiness().missing,['EVOLUTION_API_URL inválida']);
+ process.env.EVOLUTION_API_URL='https://evolution.example.com/';
+ assert.deepEqual(whatsappReadiness(),{configured:true,provider:'evolution',missing:[]});
+ process.env.WHATSAPP_PROVIDER='outro';assert.equal(whatsappReadiness().configured,false);
+ configure();
+});
+
+test('Evolution provider sends companion text and the PDF as a base64 document',async()=>{
+ process.env.WHATSAPP_PROVIDER='evolution';process.env.EVOLUTION_API_URL='https://evolution.example.com/';process.env.EVOLUTION_API_KEY='test-key';process.env.EVOLUTION_INSTANCE='protatica';
+ const id=user(),aid=analysis(id);saveCoachSettings(id,{phone:'5528999863947',enabled:true,consent:true});enqueueCoachReport(id,aid);
+ const calls:any[]=[];
+ const transport=(async(url:any,init:any)=>{
+   calls.push({url:String(url),init});
+   assert.equal(init.headers.apikey,'test-key');
+   if(String(url).endsWith('/message/sendText/protatica')){
+     const body=JSON.parse(init.body);assert.equal(body.number,'5528999863947');assert.ok(body.text.includes('Equipe A x Equipe B'));
+     return Response.json({key:{id:'evo-text'}});
+   }
+   assert.equal(String(url),'https://evolution.example.com/message/sendMedia/protatica');
+   const body=JSON.parse(init.body);
+   assert.equal(body.number,'5528999863947');assert.equal(body.mediatype,'document');assert.equal(body.mimetype,'application/pdf');
+   assert.ok(body.caption.includes('Equipe A x Equipe B'));assert.ok(body.fileName.endsWith('.pdf'));
+   const pdf=Buffer.from(body.media,'base64');assert.equal(pdf.subarray(0,4).toString(),'%PDF');assert.ok(pdf.length>100);
+   return Response.json({key:{id:'evo-media'}});
+ }) as typeof fetch;
+ await processOneCoachReport(j=>sendCoachPdf(j,transport));
+ assert.equal(calls.length,2);assert.equal(listCoachReports(id)[0].status,'accepted');assert.equal(listCoachReports(id)[0].provider_id,'evo-media');
+ configure();
 });
