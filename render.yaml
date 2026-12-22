@@ -99,8 +99,23 @@ services:
       - key: AUTHENTICATION_API_KEY
         generateValue: true
       - key: DATABASE_ENABLED
-        value: "false"
+        value: "true"
+      - key: DATABASE_PROVIDER
+        value: postgresql
+      - key: DATABASE_CONNECTION_URI
+        fromDatabase:
+          name: protatica-evolution-db
+          property: connectionString
+      - key: DATABASE_CONNECTION_CLIENT_NAME
+        value: evolution
       - key: CACHE_REDIS_ENABLED
         value: "false"
       - key: CACHE_LOCAL_ENABLED
         value: "true"
+
+databases:
+  - name: protatica-evolution-db
+    databaseName: evolution_db
+    user: evolution
+    region: virginia
+    plan: free
