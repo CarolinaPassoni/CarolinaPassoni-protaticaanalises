@@ -1,3 +1,5 @@
+import CoachWhatsAppSettings from './CoachWhatsAppSettings';
+import { ProductVideoInline } from './ProductVideo';
 import React, { useState, useEffect } from 'react';
 import {
   Video,
@@ -90,6 +92,8 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
   return (
     <div className="space-y-8 animate-fadeIn pb-12">
+      <section className="dashboard-video-intro"><div><p className="brand-eyebrow">SEU CENTRO DE ANÁLISE</p><h2>Da leitura do jogo<br/>ao próximo treino.</h2><p>Reúna evidências, estude adversários e acompanhe a evolução da equipe. Conheça os recursos da plataforma nesta apresentação.</p></div><ProductVideoInline/></section>
+      <CoachWhatsAppSettings/>
       {/* Hero Welcome Header */}
       <div className="bg-gradient-to-r from-[#200308] via-[#160205] to-[#0d0103] border border-amber-900/40 rounded-3xl p-6 md:p-8 shadow-2xl relative overflow-hidden">
         <div className="absolute top-0 right-0 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -98,15 +102,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         <div className="relative z-10 space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold uppercase tracking-wider">
             <Compass className="h-3.5 w-3.5 text-amber-400" />
-            Centro de Inteligência Tática UEFA Pro & CBF Academy
+            Seu centro de análise de partidas
           </div>
 
           <h2 className="text-2xl md:text-4xl font-extrabold text-white tracking-tight">
-            O QUE VOCÊ QUER DESCOBRIR HOJE?
+            O próximo treino começa na leitura do jogo.
           </h2>
 
           <p className="text-sm md:text-base text-zinc-300 max-w-2xl leading-relaxed">
-            Selecione uma partida de destaque mundial ou execute sua própria análise tática assistida por IA de alta precisão.
+            Escolha uma partida, examine as evidências e transforme a análise em orientação para sua equipe.
           </p>
 
           <div className="pt-2 flex flex-wrap items-center gap-3">
@@ -514,16 +518,16 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 <div className="space-y-1.5">
                   <div className="flex justify-between items-start gap-2">
                     <span className="text-[10px] font-mono text-zinc-400">
-                      {new Date(item.created_at).toLocaleDateString('pt-BR')}
+                      {new Date((item.createdAt || (item.createdAt || item.created_at))).toLocaleDateString('pt-BR')}
                     </span>
-                    {item.score && item.score !== 'não identificado' && (
+                    {(item.placar || item.score) && (item.placar || item.score) !== 'não identificado' && (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 bg-amber-500/10 text-amber-300 border border-amber-500/30 rounded">
-                        {item.score}
+                        {(item.placar || item.score)}
                       </span>
                     )}
                   </div>
                   <h4 className="text-xs font-bold text-white group-hover:text-amber-300 line-clamp-2 transition-colors">
-                    {item.title}
+                    {item.videoTitle || item.title || `${item.timeA} x ${item.timeB}`}
                   </h4>
                 </div>
 

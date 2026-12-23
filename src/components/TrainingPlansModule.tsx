@@ -114,7 +114,8 @@ export const TrainingPlansModule: React.FC<TrainingPlansModuleProps> = ({
       });
 
       if (!genRes.ok) {
-        throw new Error('Falha ao gerar proposta metodológica de treino.');
+        const failure = await genRes.json().catch(() => ({}));
+        throw new Error(failure.error || 'Falha ao gerar proposta metodológica de treino.');
       }
 
       const genData = await genRes.json();
@@ -130,6 +131,10 @@ export const TrainingPlansModule: React.FC<TrainingPlansModuleProps> = ({
         body: JSON.stringify(planPayload),
       });
 
+      if (!saveRes.ok) {
+        const failure = await saveRes.json().catch(() => ({}));
+        throw new Error(failure.error || 'Não foi possível salvar o plano de treino.');
+      }
       if (saveRes.ok) {
         const savedData = await saveRes.json();
         setPlans((prev) => [savedData.plan, ...prev]);
@@ -230,7 +235,7 @@ export const TrainingPlansModule: React.FC<TrainingPlansModuleProps> = ({
                   <option value="">-- Treino Geral / Sem vínculo direto --</option>
                   {analyses.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.title} ({new Date(a.created_at).toLocaleDateString('pt-BR')})
+                      {a.videoTitle || a.title || `${a.timeA} x ${a.timeB}`} ({new Date((a.createdAt || a.created_at)).toLocaleDateString('pt-BR')})
                     </option>
                   ))}
                 </select>

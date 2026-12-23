@@ -482,7 +482,7 @@ export const MyTeamModule: React.FC<MyTeamModuleProps> = ({
                 >
                   <div className="space-y-0.5 max-w-[80%]">
                     <span className="text-[10px] font-mono text-yellow-500/70">
-                      {new Date(m.created_at).toLocaleDateString('pt-BR')}
+                      {new Date((m.createdAt || m.created_at)).toLocaleDateString('pt-BR')}
                     </span>
                     <h4 className="text-xs font-bold text-yellow-100 group-hover:text-yellow-300 truncate">
                       {m.title}

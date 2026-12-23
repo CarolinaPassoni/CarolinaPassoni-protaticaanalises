@@ -33,7 +33,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ history, onOpenAna
             {recent.map((item) => (
               <button key={item.id} onClick={() => onOpenAnalysis(item.id)} className="w-full px-5 py-4 flex items-center gap-3 text-left hover:bg-white/[0.03]">
                 <div className="rounded-lg bg-amber-500/10 p-2 text-amber-400"><Video className="h-4 w-4" /></div>
-                <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold text-white">{item.videoTitle || item.title || `${item.timeA} x ${item.timeB}`}</div><div className="mt-0.5 text-[11px] text-zinc-500">{item.createdAt || item.created_at || ''} · {item.placar || item.score || 'placar não informado'}</div></div>
+                <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold text-white">{item.videoTitle || item.title || `${item.timeA} x ${item.timeB}`}</div><div className="mt-0.5 text-[11px] text-zinc-500">{(item.createdAt || item.created_at) ? new Date(item.createdAt || item.created_at).toLocaleString('pt-BR') : ''} · {item.placar || item.score || 'placar não informado'}</div></div>
                 <span className="text-xs font-bold text-amber-400">Abrir</span>
               </button>
             ))}

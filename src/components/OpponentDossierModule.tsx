@@ -252,9 +252,9 @@ export const OpponentDossierModule: React.FC<OpponentDossierModuleProps> = ({
                             <Square className="h-4 w-4 text-yellow-200/40 shrink-0" />
                           )}
                           <div className="truncate flex-grow">
-                            <span className="font-bold">{a.title}</span>
+                            <span className="font-bold">{a.videoTitle || a.title || `${a.timeA} x ${a.timeB}`}</span>
                             <span className="block text-[10px] text-yellow-200/40">
-                              {new Date(a.created_at).toLocaleDateString('pt-BR')} · {a.score || 'Placar N/A'}
+                              {new Date((a.createdAt || a.created_at)).toLocaleDateString('pt-BR')} · {a.placar || a.score || 'Placar N/A'}
                             </span>
                           </div>
                         </div>

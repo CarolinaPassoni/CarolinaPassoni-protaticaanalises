@@ -128,12 +128,13 @@ export const ComparisonDashboard: React.FC<ComparisonDashboardProps> = ({ onOpen
 
   // Lista dos times disponíveis
   const allTeams = useMemo(() => {
-    const teamsSet = new Set<string>();
+    const teamsMap = new Map<string,string>();
     allAnalyses.forEach(item => {
-      if (item.timeA) teamsSet.add(item.timeA);
-      if (item.timeB) teamsSet.add(item.timeB);
+      [item.timeA, item.timeB].forEach(t => {
+        if (t && !teamsMap.has(t.toLowerCase())) teamsMap.set(t.toLowerCase(), t);
+      });
     });
-    return Array.from(teamsSet).sort();
+    return Array.from(teamsMap.values()).sort();
   }, [allAnalyses]);
 
   // Processamento de todos os jogos para o time selecionado

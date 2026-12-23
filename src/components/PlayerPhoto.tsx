@@ -176,7 +176,7 @@ async function fetchPlayerPhotoWithScoring(
 
   // 1. Check Server DB Cache First
   try {
-    const srvRes = await fetch(`/api/players/photo?nome=${encodeURIComponent(cleanedName)}&time=${encodeURIComponent(team || '')}&temporada=${encodeURIComponent(season || '')}`);
+    const srvRes = await fetch(`/api/players/photo?nome=${encodeURIComponent(cleanedName)}&time=${encodeURIComponent(team || '')}&temporada=${encodeURIComponent(season || '')}`, { signal: AbortSignal.timeout(8000) });
     if (srvRes.ok) {
       const srvData = await srvRes.json();
       if (srvData?.photo?.url) {
@@ -348,7 +348,10 @@ export const PlayerPhoto: React.FC<PlayerPhotoProps> = ({
     setLoading(true);
     setHasError(false);
 
-    fetchPlayerPhotoWithScoring(cleaned, teamName, season, position)
+    Promise.race([
+      fetchPlayerPhotoWithScoring(cleaned, teamName, season, position),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 10000)),
+    ])
       .then((data) => {
         if (isMounted) {
           setPhotoData(data);
