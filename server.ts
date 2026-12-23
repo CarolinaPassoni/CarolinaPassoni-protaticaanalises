@@ -3384,6 +3384,84 @@ function requireAvailableVideoSlot(req: express.Request, res: express.Response, 
   next();
 };
 
+
+// Vídeos de canais oficiais costumam ser bloqueados por região para o
+// servidor (UNPLAYABLE) e para o Gemini (403). Antes de analisar, confere
+// se o vídeo é reproduzível daqui; se não for, busca automaticamente outro
+// vídeo do MESMO jogo (times + ano/competição/ida-volta do título) que seja
+// reproduzível. Nunca substitui por jogo diferente: sem candidato seguro,
+// mantém o original e o erro orienta enviar o arquivo.
+const checkYouTubePlayable = async (videoId: string): Promise<boolean> => {
+  for (const client of [
+    { clientName: 'WEB', clientVersion: '2.20241201.00.00' },
+    { clientName: 'TVHTML5', clientVersion: '7.20241201.00.00' },
+  ]) {
+    try {
+      const r = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' },
+        body: JSON.stringify({ context: { client }, videoId }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const d: any = await r.json().catch(() => ({}));
+      if (d?.playabilityStatus?.status === 'OK') return true;
+    } catch {}
+  }
+  return false;
+};
+
+const findPlayableAlternativeVideo = async (original: VerifiedVideoContext) => {
+  const teams = teamsFromVideoTitle(original.title);
+  if (!teams) return null;
+  const titleNorm = String(original.title || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const year = (titleNorm.match(/\b(20\d{2})\b/) || [])[1] || '';
+  const leg = /jogo de ida|\bida\b/.test(titleNorm) ? 'ida' : /jogo de volta|\bvolta\b/.test(titleNorm) ? 'volta' : '';
+  const comp = /(paulistao|paulista|carioca|mineiro|gaucho|brasileirao|brasileiro|copa|libertadores|champions|supercopa)/.exec(titleNorm)?.[1] || '';
+  const playModule: any = await import('play-dl');
+  const searchFn = playModule.search || playModule.default?.search;
+  if (typeof searchFn !== 'function') return null;
+  const queries = [
+    `${teams.timeA} ${teams.timeB} ${comp} ${year} ${leg} melhores momentos`,
+    `${teams.timeA} x ${teams.timeB} ${year} highlights`,
+  ];
+  const seen = new Map<string, any>();
+  for (const q of queries) {
+    try {
+      const results: any[] = await searchFn(q.trim(), { limit: 10, source: { youtube: 'video' } });
+      for (const v of results || []) if (v?.id && v.id !== original.videoId) seen.set(v.id, v);
+    } catch {}
+  }
+  const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const a = norm(teams.timeA).split(' ')[0], b = norm(teams.timeB).split(' ')[0];
+  const candidates = Array.from(seen.values())
+    .map((v: any) => {
+      const t = norm(String(v.title || ''));
+      let score = 0;
+      if (t.includes(a)) score += 3;
+      if (t.includes(b)) score += 3;
+      if (year && t.includes(year)) score += 3;
+      if (comp && t.includes(comp.slice(0, 6))) score += 2;
+      if (leg && t.includes(leg)) score += 2;
+      if (/melhores momentos|highlights|jogo completo/.test(t)) score += 1;
+      if (Number(v.durationInSec || 0) >= 120) score += 1;
+      return { v, score };
+    })
+    .filter((c) => c.score >= 9)
+    .sort((x, y) => y.score - x.score);
+  for (const c of candidates.slice(0, 5)) {
+    if (await checkYouTubePlayable(c.v.id)) {
+      return {
+        sourceUrl: `https://www.youtube.com/watch?v=${c.v.id}`,
+        videoId: c.v.id,
+        title: String(c.v.title || ''),
+        channelTitle: String(c.v.channel?.name || ''),
+        verifiedAt: new Date().toISOString(),
+      } as VerifiedVideoContext;
+    }
+  }
+  return null;
+};
+
 // --- REAL VIDEO & MULTIMODAL ANALYSIS PIPELINE ---
 app.post('/api/analyze', requireAuth, requireActiveSubscription, requireAvailableVideoSlot, upload.single('videoFile'), async (req, res) => {
   if (req.file?.path) {
@@ -3451,6 +3529,20 @@ app.post('/api/analyze', requireAuth, requireActiveSubscription, requireAvailabl
     }
   } else {
     return res.status(400).json({ error: 'URL do vídeo ou arquivo local é obrigatório.' });
+  }
+
+  if (!req.file && verifiedContext.videoId && !String(verifiedContext.videoId).startsWith('local_')) {
+    const playable = await checkYouTubePlayable(verifiedContext.videoId);
+    if (!playable) {
+      console.log(`[VIDEO_FALLBACK] original ${verifiedContext.videoId} nao reproduzivel; buscando mesmo jogo`);
+      const alternative = await findPlayableAlternativeVideo(verifiedContext).catch(() => null);
+      if (alternative) {
+        console.log(`[VIDEO_FALLBACK] usando ${alternative.videoId} - ${alternative.title}`);
+        verifiedContext = alternative;
+      } else {
+        console.log('[VIDEO_FALLBACK] nenhum alternativo seguro encontrado');
+      }
+    }
   }
 
   console.log(`[ANALYZE] videoId=${verifiedContext.videoId}`);
