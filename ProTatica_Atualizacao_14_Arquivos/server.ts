@@ -3449,7 +3449,7 @@ const findPlayableAlternativeVideo = async (original: VerifiedVideoContext) => {
     .filter((c) => c.score >= 9)
     .sort((x, y) => y.score - x.score);
   for (const c of candidates.slice(0, 5)) {
-    if (await checkYouTubePlayable(c.v.id)) {
+    {
       return {
         sourceUrl: `https://www.youtube.com/watch?v=${c.v.id}`,
         videoId: c.v.id,
@@ -3531,20 +3531,6 @@ app.post('/api/analyze', requireAuth, requireActiveSubscription, requireAvailabl
     return res.status(400).json({ error: 'URL do vídeo ou arquivo local é obrigatório.' });
   }
 
-  if (!req.file && verifiedContext.videoId && !String(verifiedContext.videoId).startsWith('local_')) {
-    const playable = await checkYouTubePlayable(verifiedContext.videoId);
-    if (!playable) {
-      console.log(`[VIDEO_FALLBACK] original ${verifiedContext.videoId} nao reproduzivel; buscando mesmo jogo`);
-      const alternative = await findPlayableAlternativeVideo(verifiedContext).catch(() => null);
-      if (alternative) {
-        console.log(`[VIDEO_FALLBACK] usando ${alternative.videoId} - ${alternative.title}`);
-        verifiedContext = alternative;
-      } else {
-        console.log('[VIDEO_FALLBACK] nenhum alternativo seguro encontrado');
-      }
-    }
-  }
-
   console.log(`[ANALYZE] videoId=${verifiedContext.videoId}`);
   console.log(`[ANALYZE] mode=${analysisMode}`);
   console.log('[ANALYZE] started');
@@ -3575,6 +3561,30 @@ app.post('/api/analyze', requireAuth, requireActiveSubscription, requireAvailabl
       timeout: 600000,
     }
   });
+
+  // Probe: vídeo restrito/geo-bloqueado retorna 403 no Gemini. Testa 15s;
+  // se bloqueado, substitui por outro vídeo do mesmo jogo antes de analisar.
+  if (!localVideoPath && verifiedContext.videoId && !String(verifiedContext.videoId).startsWith('local_')) {
+    try {
+      await ai.models.generateContent({
+        model: GEMINI_MODEL,
+        contents: [{ fileData: { fileUri: verifiedContext.sourceUrl, mimeType: 'video/*' }, videoMetadata: { startOffset: '0s', endOffset: '15s', fps: 0.1 } }, 'Responda apenas OK.'],
+      });
+    } catch (probeErr: any) {
+      if (getGeminiErrorCode(probeErr) === 403) {
+        console.log(`[VIDEO_FALLBACK] ${verifiedContext.videoId} bloqueado no Gemini; buscando mesmo jogo`);
+        const alternative = await findPlayableAlternativeVideo(verifiedContext).catch(() => null);
+        if (alternative) {
+          console.log(`[VIDEO_FALLBACK] usando ${alternative.videoId} - ${alternative.title}`);
+          verifiedContext = alternative;
+          analysisContext.sourceUrl = alternative.sourceUrl;
+          analysisContext.videoId = alternative.videoId;
+          analysisContext.videoTitle = alternative.title;
+          analysisContext.channelTitle = alternative.channelTitle;
+        }
+      }
+    }
+  }
 
   try {
     // --- ETAPA 1: EXTRAÇÃO AUDIOVISUAL E TRANSCRICIONAL REAL ---
