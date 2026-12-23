@@ -518,16 +518,16 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 <div className="space-y-1.5">
                   <div className="flex justify-between items-start gap-2">
                     <span className="text-[10px] font-mono text-zinc-400">
-                      {new Date(item.created_at).toLocaleDateString('pt-BR')}
+                      {new Date((item.createdAt || (item.createdAt || item.created_at))).toLocaleDateString('pt-BR')}
                     </span>
-                    {item.score && item.score !== 'não identificado' && (
+                    {(item.placar || item.score) && (item.placar || item.score) !== 'não identificado' && (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 bg-amber-500/10 text-amber-300 border border-amber-500/30 rounded">
-                        {item.score}
+                        {(item.placar || item.score)}
                       </span>
                     )}
                   </div>
                   <h4 className="text-xs font-bold text-white group-hover:text-amber-300 line-clamp-2 transition-colors">
-                    {item.title}
+                    {item.videoTitle || item.title || `${item.timeA} x ${item.timeB}`}
                   </h4>
                 </div>
 

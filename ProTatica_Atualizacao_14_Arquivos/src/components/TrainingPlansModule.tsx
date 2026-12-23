@@ -235,7 +235,7 @@ export const TrainingPlansModule: React.FC<TrainingPlansModuleProps> = ({
                   <option value="">-- Treino Geral / Sem vínculo direto --</option>
                   {analyses.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.title} ({new Date(a.created_at).toLocaleDateString('pt-BR')})
+                      {a.videoTitle || a.title || `${a.timeA} x ${a.timeB}`} ({new Date((a.createdAt || a.created_at)).toLocaleDateString('pt-BR')})
                     </option>
                   ))}
                 </select>
