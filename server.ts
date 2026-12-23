@@ -4489,7 +4489,7 @@ app.post('/api/tactical/boards', requireAuth, requireActiveSubscription, require
     if (!board.title) {
       return res.status(400).json({ error: 'Título do quadro tático é obrigatório.' });
     }
-    const saved = saveTacticalBoard({ ...board, userId: user?.id });
+    const saved = saveTacticalBoard({ ...board, payload: board.payload ?? board.data ?? {}, userId: user?.id });
     res.json({ board: saved });
   } catch (err: any) {
     res.status(err.status || 500).json({ error: err.message || 'Erro ao salvar quadro tático.' });

@@ -221,6 +221,9 @@ export const TacticalBoardModule: React.FC = () => {
         const saved = await res.json();
         setSavedBoards((prev) => [saved.board, ...prev.filter((b) => b.id !== saved.board.id)]);
         alert('Prancheta tática salva com sucesso!');
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Não foi possível salvar a prancheta.');
       }
     } catch (err) {
       console.error('Erro ao salvar prancheta:', err);
