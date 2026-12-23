@@ -1204,13 +1204,13 @@ export const createUserWithPassword = (username: string, displayName: string, pa
     const passwordHash = hashPassword(passwordPlain);
     const existing = findUserByUsername(username);
     if (existing) {
-      db.prepare('UPDATE users SET password_hash = ?, display_name = ? WHERE id = ?').run(passwordHash, displayName.trim(), existing.id);
+      db.prepare("UPDATE users SET password_hash = ?, display_name = ?, email_verified = 1, trial_status = 'active', subscription_plan = COALESCE(subscription_plan, 'intelligence') WHERE id = ?").run(passwordHash, displayName.trim(), existing.id);
       return existing.id;
     } else {
       const id = randomUUID();
       db.prepare(`
-        INSERT INTO users (id, username, display_name, password_hash)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO users (id, username, display_name, password_hash, account_type, email_verified, trial_status, subscription_plan)
+        VALUES (?, ?, ?, ?, 'paid', 1, 'active', 'intelligence')
       `).run(id, username.trim(), displayName.trim(), passwordHash);
       return id;
     }
@@ -1741,7 +1741,7 @@ export const deleteUserFromDb = (id: string) => {
 export const updateUserPasswordInDb = (id: string, newPasswordPlain: string) => {
   try {
     const passwordHash = hashPassword(newPasswordPlain);
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, id);
+    db.prepare("UPDATE users SET password_hash = ?, email_verified = 1, trial_status = CASE WHEN trial_status = 'pending_verification' THEN 'active' ELSE trial_status END, subscription_plan = COALESCE(subscription_plan, 'intelligence') WHERE id = ?").run(passwordHash, id);
     return true;
   } catch (err) {
     console.error('Error updating user password:', err);
